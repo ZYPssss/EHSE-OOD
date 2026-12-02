@@ -201,15 +201,6 @@ def sim(z1, z2):
     return torch.mm(z1, z2.t())
 
 
-def semi_loss(z1, z2):
-    f = lambda x: torch.exp(x / 0.2)
-    refl_sim = f(sim(z1, z1))
-    between_sim = f(sim(z1, z2))
-    return -torch.log(
-        between_sim.diag()
-        / (refl_sim.sum(1) + between_sim.sum(1) - refl_sim.diag())
-    )
-
 
 def weak_cmi(z1, z2, y1, y2):
     N = z1.shape[0]
@@ -224,11 +215,7 @@ def weak_cmi(z1, z2, y1, y2):
     return ccl * mask
 
 
-def loss_CRI(z1, z2, y1, y2):
-    l1 = semi_loss(z1, z2)
-    l2 = semi_loss(z2, z1)
-    ret = (l1 + l2) * 0.5
-    loss = ret
+def loss_RC(z1, z2, y1, y2):
     ccl_loss = weak_cmi(z1, z2, y1, y2)
     loss = -args.gamma * ccl_loss
     return loss
@@ -278,12 +265,12 @@ def inference_learn1(model, tM, tOpt, data, num_epoch):
         y_score_b = model.calc_loss_t(x_hrn, g_f)
 
         loss = y_score_b.mean()
-        loss += loss_CRI(g_f, x_hrn, y_pred, y_pred_t).mean()
+        loss += loss_RC(g_f, x_hrn, y_pred, y_pred_t).mean()
         loss.backward()
         tOpt.step()
 
         y_score = y_score_b
-        y_score += loss_CRI(g_f, x_hrn, y_pred, y_pred_t)
+        y_score += loss_RC(g_f, x_hrn, y_pred, y_pred_t)
 
         y_true = data.y
         auc = skm.roc_auc_score(
@@ -326,12 +313,12 @@ def inference_learn(model, tM, tOpt, data, num_epoch):
         y_score_b = model.calc_loss_t(x_hrn, g_f)
 
         loss = y_score_b.mean()
-        loss += loss_CRI(g_f, x_hrn, y_pred, y_pred_t).mean()
+        loss += loss_RC(g_f, x_hrn, y_pred, y_pred_t).mean()
         loss.backward()
         tOpt.step()
 
         y_score = y_score_b
-        y_score += loss_CRI(g_f, x_hrn, y_pred, y_pred_t)
+        y_score += loss_RC(g_f, x_hrn, y_pred, y_pred_t)
 
         y_true = data.y
         auc = skm.roc_auc_score(
