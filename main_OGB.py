@@ -134,14 +134,14 @@ def get_backend_config(args, dataset_num_features, input_edge_dim):
 def arg_parse():
     parser = argparse.ArgumentParser()
     parser.add_argument("-exp_type", type=str, default="oodd", choices=["oodd", "ad"])
-    parser.add_argument('--gpu-id', type=int, default=0,
+    parser.add_argument('--gpu-id', type=int, default=2,
                         help='which gpu to use if any (default: 0)')
     parser.add_argument('--dataset', default="OGB", type=str,
                         choices=['DrugOOD', 'GOOD', 'OGB'],
                         help='dataset name (plym-, ogbg-)')
-    parser.add_argument("--base_backend_type", type=str, default='SAGE', choices=['GIN', 'GCN', 'SAGE'])
+    parser.add_argument("--base_backend_type", type=str, default='GIN', choices=['GIN', 'GCN', 'SAGE'])
     parser.add_argument('--data-root', default="./data/", type=str)
-    parser.add_argument('--dataset_name', default="ogbg-molhiv", type=str)
+    parser.add_argument('--dataset_name', default="ogbg-molbbbp", type=str)
     parser.add_argument('---ood_dataset_name', default='ogbg-molbace', type=str)
     parser.add_argument('--pre_save_path', default="./result/pretrain", type=str)
     parser.add_argument('--save_path', default="./result", type=str)
@@ -158,7 +158,7 @@ def arg_parse():
     parser.add_argument("-is_adaptive", type=int, default=1)
     parser.add_argument("-num_cluster", type=int, default=2)
     parser.add_argument("-alpha", type=float, default=0.1)
-    parser.add_argument("-gamma", type=float, default=0.2)
+    parser.add_argument("-gamma", type=float, default=0.01)
     parser.add_argument("-lam", type=float, default=0.1)
     parser.add_argument("-iid_size", type=int, default=8000)
     parser.add_argument("-ood_size", type=int, default=5000)
@@ -247,7 +247,7 @@ def inference_learn1(model, tM, tOpt, data, num_epoch):
             num_graphs=data.num_graphs
         )
         data.deg_x = data.deg_x.to(torch.float32)
-        x_hrn = tM(data)
+        x_hrn = tM(data, model)
 
         y_pred, y_pred_t = g_f.softmax(dim=1).cpu(), x_hrn.softmax(dim=1).cpu()
         y_pred, y_pred_t = y_pred.detach().numpy(), y_pred_t.detach().numpy()
@@ -296,7 +296,7 @@ def inference_learn(model, tM, tOpt, data, num_epoch):
             num_graphs=data.num_graphs
         )
         data.deg_x = data.deg_x.to(torch.float32)
-        x_hrn = tM(data)
+        x_hrn = tM(data, model)
 
         y_pred, y_pred_t = g_f.softmax(dim=1).cpu(), x_hrn.softmax(dim=1).cpu()
         y_pred, y_pred_t = y_pred.detach().numpy(), y_pred_t.detach().numpy()

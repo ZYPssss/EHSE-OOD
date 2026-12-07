@@ -134,12 +134,12 @@ def get_backend_config(args, dataset_num_features, input_edge_dim):
 def arg_parse():
     parser = argparse.ArgumentParser()
     parser.add_argument("-exp_type", type=str, default="oodd", choices=["oodd", "ad"])
-    parser.add_argument('--gpu-id', type=int, default=0,
+    parser.add_argument('--gpu-id', type=int, default=1,
                         help='which gpu to use if any (default: 0)')
     parser.add_argument('--dataset', default="DrugOOD", type=str,
                         choices=['DrugOOD', 'GOOD', 'OGB'],
                         help='dataset name (plym-, ogbg-)')
-    parser.add_argument("--base_backend_type", type=str, default='SAGE', choices=['GIN', 'GCN', 'SAGE'])
+    parser.add_argument("--base_backend_type", type=str, default='GIN', choices=['GIN', 'GCN', 'SAGE'])
     parser.add_argument('--data-root', default="./data/", type=str)
     parser.add_argument('--dataset_name', default="ic50_scaffold", type=str)
     parser.add_argument('--pre_save_path', default="./result/pretrain", type=str)
@@ -157,7 +157,7 @@ def arg_parse():
     parser.add_argument("-is_adaptive", type=int, default=1)
     parser.add_argument("-num_cluster", type=int, default=2)
     parser.add_argument("-alpha", type=float, default=0.1)
-    parser.add_argument("-gamma", type=float, default=0.2)
+    parser.add_argument("-gamma", type=float, default=0.01)
     parser.add_argument("-lam", type=float, default=0.1)
     parser.add_argument("-iid_size", type=int, default=8000)
     parser.add_argument("-ood_size", type=int, default=5000)
@@ -174,7 +174,7 @@ def arg_parse():
     parser.add_argument("--t_drop_root", action="store_true")
     parser.add_argument("-num_epoch", type=int, default=400)
     parser.add_argument("-pre_epochs", type=int, default=500)
-    parser.add_argument("--t_learning_rate", type=float, default=0.0001)
+    parser.add_argument("--t_learning_rate", type=float, default=0.001)
     parser.add_argument("--t_use_ecloud", type=bool, default=True)
 
     # ecloud parameters
@@ -251,7 +251,7 @@ def inference_learn1(model, tM, tOpt, data, num_epoch):
             batch=data.batch,
             num_graphs=data.num_graphs
         )
-        x_hrn = tM(data)
+        x_hrn = tM(data, model)
 
         y_pred, y_pred_t = g_f.softmax(dim=1).cpu(), x_hrn.softmax(dim=1).cpu()
         y_pred, y_pred_t = y_pred.detach().numpy(), y_pred_t.detach().numpy()
@@ -299,7 +299,7 @@ def inference_learn(model, tM, tOpt, data, num_epoch):
             batch=data.batch,
             num_graphs=data.num_graphs
         )
-        x_hrn = tM(data)
+        x_hrn = tM(data, model)
 
         y_pred, y_pred_t = g_f.softmax(dim=1).cpu(), x_hrn.softmax(dim=1).cpu()
         y_pred, y_pred_t = y_pred.detach().numpy(), y_pred_t.detach().numpy()
@@ -429,6 +429,10 @@ if __name__ == "__main__":
 
         with open(save_path + '/result.json', 'w') as f:
             json.dump(result, f)
+
+        torch.save(model, save_path + '/pre_train_model.pth')
+
+
 
         print(f"[TTA EVALIDATION RESULT] Trial: {seed:02d} | AUC:{auc:.4f} | AUPR:{aupr:.4f}")
         aucs.append(auc)
