@@ -54,8 +54,8 @@ class HRNEncoder(torch.nn.Module):
         self.pooling_type = pooling_type
         self.num_features = num_features  # input_dim
         self.use_ecloud = use_ecloud
-        if (self.use_ecloud):
-            self.encodr_ecloud = ElectronEncoder(ecloud_dim)
+        # if (self.use_ecloud):
+        #     self.encodr_ecloud = ElectronEncoder(ecloud_dim)
         self.nhid = hidden_dim  # hidden dim
         self.output_dim = output_dim # output dim
         self.dropout_ratio = final_dropout
@@ -108,9 +108,9 @@ class HRNEncoder(torch.nn.Module):
         else:
             return gap
 
-    def forward(self, data):
+    def forward(self, data, EHA):
         if(self.use_ecloud):
-            ecloud_f = self.encodr_ecloud(data.ecloud_data)
+            ecloud_f = EHA.encodr_ecloud(data.ecloud_data)
             x = torch.cat((data.deg_x, ecloud_f), 1)
         else:
             x = data.deg_x
@@ -167,8 +167,8 @@ class HRN(torch.nn.Module):
         self.input_dim = self.encoder.output_dim
         self.proj_head = nn.Sequential(nn.Linear(self.input_dim, emb_dim), nn.ReLU(inplace=True), nn.Linear(emb_dim, emb_dim))
 
-    def forward(self, data):
-        z = self.encoder(data)
+    def forward(self, data, EHA):
+        z = self.encoder(data, EHA)
         z = self.proj_head(z)
         return z
 

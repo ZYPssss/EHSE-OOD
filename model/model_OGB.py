@@ -15,15 +15,14 @@ class EHA(nn.Module):
         self.use_ecloud = use_ecloud
         if(self.use_ecloud):
             self.encodr_ecloud = ElectronEncoder(ecloud_dim)
-            self.atom_encoder = AtomEncoder(hidden_dim // 2)
-        else:
-            self.atom_encoder = AtomEncoder(hidden_dim)
+            self.proj_atom_ecloud = nn.Sequential(nn.Linear(hidden_dim + ecloud_dim, hidden_dim), nn.ReLU(inplace=True),
+                                                  nn.Linear(hidden_dim, hidden_dim))
+
+        self.atom_encoder = AtomEncoder(hidden_dim)
             # self.encoder_feat = Encoder_GIN(feat_dim + ecloud_dim, hidden_dim, num_gc_layers)
         # else:
         #     self.encoder_feat = Encoder_GIN(feat_dim, hidden_dim, num_gc_layers)
         self.encoder_feat = base_backend
-        self.proj_atom_ecloud = nn.Sequential(nn.Linear(hidden_dim // 2 + ecloud_dim , hidden_dim), nn.ReLU(inplace=True),
-                                              nn.Linear(hidden_dim, hidden_dim))
 
         self.str_atom_encoder = MLP(input_dim=str_dim, hidden_dim=hidden_dim, output_dim=hidden_dim, num_layers=2)
 
