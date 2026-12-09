@@ -312,7 +312,7 @@ python main_DrugOOD.py \
   --t_depth 5 \
   --ecloud_dim 64 \
   --use_ecloud True \
-  -gamma 0.1
+  -gamma 0.05
 ```
 
 The script evaluates five random seeds:
@@ -403,7 +403,7 @@ The default main-script configuration includes:
 | `t_learning_rate` | HRN test-time learning rate | 1e-3 |
 | `pre_epochs` | Maximum pretraining epochs | 500 |
 | `num_epoch` | Test-time optimization epochs | 400 |
-| `gamma` | Conditional relation loss weight | 0.01 |
+| `gamma` | Conditional relation loss weight | 0.05 |
 
 The paper studies the sensitivity of the GNN depth, HSG depth, loss-balancing coefficient, and contrastive temperature. When reproducing a specific table or ablation, please use the exact configuration associated with that experiment.
 
