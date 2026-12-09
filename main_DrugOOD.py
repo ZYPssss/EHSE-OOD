@@ -157,7 +157,7 @@ def arg_parse():
     parser.add_argument("-is_adaptive", type=int, default=1)
     parser.add_argument("-num_cluster", type=int, default=2)
     parser.add_argument("-alpha", type=float, default=0.1)
-    parser.add_argument("-gamma", type=float, default=0.01)
+    parser.add_argument("-gamma", type=float, default=0.05)
     parser.add_argument("-lam", type=float, default=0.1)
     parser.add_argument("-iid_size", type=int, default=8000)
     parser.add_argument("-ood_size", type=int, default=5000)
