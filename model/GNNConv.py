@@ -336,7 +336,7 @@ class GNN_node(torch.nn.Module):
         if self.num_layer < 2:
             raise ValueError("Number of GNN layers must be greater than 1.")
 
-        self.atom_encoder = AtomEncoder(emb_dim)
+        #self.atom_encoder = AtomEncoder(emb_dim)
 
         # List of GNNs
         self.convs = torch.nn.ModuleList()
@@ -353,12 +353,9 @@ class GNN_node(torch.nn.Module):
 
             self.batch_norms.append(torch.nn.BatchNorm1d(emb_dim))
 
-    def forward(self, batched_data):
-        x, edge_index = batched_data.x, batched_data.edge_index
-        edge_attr, batch = batched_data.edge_attr, batched_data.batch
-        # computing input node embedding
+    def forward(self, x, edge_index, edge_attr, batch):
 
-        h_list = [self.atom_encoder(x)]
+        h_list = [x]
         for layer in range(self.num_layer):
 
             h = self.convs[layer](h_list[layer], edge_index, edge_attr)
@@ -384,6 +381,8 @@ class GNN_node(torch.nn.Module):
             node_representation = 0
             for layer in range(self.num_layer + 1):
                 node_representation += h_list[layer]
+        else:
+            node_representation = h_list[1:]
 
         return node_representation
 
@@ -412,7 +411,7 @@ class GNN_node_Virtualnode(torch.nn.Module):
         if self.num_layer < 2:
             raise ValueError("Number of GNN layers must be greater than 1.")
 
-        self.atom_encoder = AtomEncoder(emb_dim)
+        #self.atom_encoder = AtomEncoder(emb_dim)
 
         # set the initial virtual node embedding to 0.
         self.virtualnode_embedding = torch.nn.Embedding(1, emb_dim)
@@ -446,15 +445,13 @@ class GNN_node_Virtualnode(torch.nn.Module):
                 torch.nn.ReLU()
             ))
 
-    def forward(self, batched_data):
+    def forward(self, x, edge_index, edge_attr, batch):
 
-        x, edge_index = batched_data.x, batched_data.edge_index
-        edge_attr, batch = batched_data.edge_attr, batched_data.batch
         # virtual node embeddings for graphs
         virtualnode_embedding = self.virtualnode_embedding(torch.zeros(
             batch[-1].item() + 1).to(edge_index.dtype).to(edge_index.device))
 
-        h_list = [self.atom_encoder(x)]
+        h_list = [x]
         for layer in range(self.num_layer):
             # add message from virtual nodes to graph nodes
             h_list[layer] = h_list[layer] + virtualnode_embedding[batch]
@@ -503,6 +500,8 @@ class GNN_node_Virtualnode(torch.nn.Module):
             node_representation = 0
             for layer in range(self.num_layer + 1):
                 node_representation += h_list[layer]
+        else:
+            node_representation = h_list[1:]
 
         return node_representation
 

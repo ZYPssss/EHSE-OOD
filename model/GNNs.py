@@ -64,12 +64,15 @@ class GNNGraph(torch.nn.Module):
         else:
             raise ValueError("Invalid graph pooling type.")
 
-    def forward(self, batched_data):
-        h_node = self.gnn_node(batched_data)
-
-        h_graph = self.pool(h_node, batched_data.batch)
-        return h_graph, h_node
-        # return self.graph_pred_linear(h_graph)
+    def forward(self, x, edge_index, edge_attr, batch):
+        h_node = self.gnn_node(x, edge_index, edge_attr, batch)
+        if (self.JK == 'all'):
+            xpool = [self.pool(x, batch) for x in h_node]
+            x = torch.cat(xpool, 1)
+            return x, torch.cat(h_node, 1)
+        else:
+            h_graph = self.pool(h_node, batch)
+            return h_graph, h_node
 
 class GNNGraph_DrugOOD(torch.nn.Module):
 

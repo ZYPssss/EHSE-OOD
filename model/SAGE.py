@@ -70,7 +70,7 @@ class MLP(torch.nn.Module):
             self.linears.append(nn.Linear(hidden_dim, output_dim))
 
             for _ in range(num_layers - 1):
-                self.batch_norms.append(nn.BatchNorm1d(hidden_dim))
+                self.batch_norms.append(torch.nn.BatchNorm1d(hidden_dim))
 
     def forward(self, x):
         if self.linear_or_not:
@@ -313,7 +313,7 @@ class SAGEMolNode(torch.nn.Module):
         self.num_layer = num_layer
         self.JK = JK
         self.residual = residual
-        self.atom_encoder = AtomEncoder(emb_dim)
+        # self.atom_encoder = AtomEncoder(emb_dim)
         if drop_ratio > 0 and drop_ratio < 1:
             self.dropout_layer = torch.nn.Dropout(drop_ratio)
         else:
@@ -326,7 +326,7 @@ class SAGEMolNode(torch.nn.Module):
             self.BNs.append(torch.nn.BatchNorm1d(emb_dim))
 
     def forward(self, x, edge_index, edge_attr):
-        h_list = [self.atom_encoder(x)]
+        h_list = [x]
         for layer in range(self.num_layer):
             h = self.convs[layer](h_list[layer], edge_index, edge_attr)
             h = self.BNs[layer](h)
@@ -337,6 +337,7 @@ class SAGEMolNode(torch.nn.Module):
             if self.residual:
                 h += h_list[layer]
             h_list.append(h)
+
         if self.JK == 'last':
             node_repr = h_list[-1]
         elif self.JK == 'sum':
@@ -344,7 +345,7 @@ class SAGEMolNode(torch.nn.Module):
             for layer in range(self.num_layer + 1):
                 node_repr += h_list[layer]
         else:
-            raise ValueError('JK should be "last" or "sum"')
+            node_repr = h_list[1:]
         return node_repr
 
 class SAGEMolNode_DrugOOD(torch.nn.Module):
@@ -449,7 +450,7 @@ class VirtSAGEMolNode(torch.nn.Module):
         self.num_layer = num_layer
         self.JK = JK
         self.residual = residual
-        self.atom_encoder = AtomEncoder(emb_dim)
+        # self.atom_encoder = AtomEncoder(emb_dim)
         if drop_ratio > 0 and drop_ratio < 1:
             self.dropout_layer = torch.nn.Dropout(drop_ratio)
         else:
@@ -472,12 +473,10 @@ class VirtSAGEMolNode(torch.nn.Module):
         ])
         self.virtual_emb = torch.nn.Embedding(1, emb_dim)
 
-    def forward(self, batched_data):
-        x, batch = batched_data.x, batched_data.batch
-        edge_index, edge_attr = batched_data.edge_index, batched_data.edge_attr
+    def forward(self, x, edge_index, edge_attr, batch):
         virt_emb = torch.zeros(batch[-1].item() + 1).to(edge_index)
         virt_emb = self.virtual_emb(virt_emb)
-        h_list = [self.atom_encoder(x)]
+        h_list = [x]
         for layer in range(self.num_layer):
             h_list[layer] = h_list[layer] + virt_emb[batch]
             h = self.convs[layer](h_list[layer], edge_index, edge_attr)
@@ -504,7 +503,7 @@ class VirtSAGEMolNode(torch.nn.Module):
             for layer in range(self.num_layer + 1):
                 node_repr += h_list[layer]
         else:
-            raise ValueError('JK should be "last" or "sum"')
+            node_repr = h_list[1:]
         return node_repr
 
 class VirtSAGEMolNode_DrugOOD(torch.nn.Module):
@@ -651,6 +650,7 @@ class SAGEMolGraph(torch.nn.Module):
     ):
         super(SAGEMolGraph, self).__init__()
         self.pool_method = pooling
+        self.JK = JK
         if pooling not in ['attention', 'set2set']:
             self.pool = get_pool(pooling)
         elif pooling == 'attention':
@@ -665,12 +665,16 @@ class SAGEMolGraph(torch.nn.Module):
 
         self.model = SAGEMolNode(emb_dim, num_layer, drop_ratio, JK, residual)
 
-    def forward(self, batched_data):
-        x, batch = batched_data.x, batched_data.batch
-        edge_index, edge_attr = batched_data.edge_index, batched_data.edge_attr
-        node_feat = self.model(x=x, edge_index=edge_index, edge_attr=edge_attr)
-        graph_feat = self.pool(node_feat, batch)
-        return graph_feat, node_feat
+    def forward(self, x, edge_index, edge_attr, batch):
+        h_node = self.model(x=x, edge_index=edge_index, edge_attr=edge_attr)
+
+        if (self.JK == 'all'):
+            xpool = [self.pool(x, batch) for x in h_node]
+            x = torch.cat(xpool, 1)
+            return x, torch.cat(h_node, 1)
+        else:
+            graph_feat = self.pool(h_node, batch)
+            return graph_feat, h_node
 
 class SAGEMolGraph_DrugOOD(torch.nn.Module):
     def __init__(
@@ -741,6 +745,8 @@ class VirtSAGEMolGraph(torch.nn.Module):
     ):
         super(VirtSAGEMolGraph, self).__init__()
         self.pool_method = pooling
+        self.JK = JK
+
         if pooling not in ['attention', 'set2set']:
             self.pool = get_pool(pooling)
         elif pooling == 'attention':
@@ -757,10 +763,16 @@ class VirtSAGEMolGraph(torch.nn.Module):
             emb_dim, num_layer, drop_ratio, JK, residual
         )
 
-    def forward(self, batched_data):
-        node_feat = self.model(batched_data)
-        graph_feat = self.pool(node_feat, batched_data.batch)
-        return graph_feat, node_feat
+    def forward(self, x, edge_index, edge_attr, batch):
+        h_node = self.model(x, edge_index, edge_attr, batch)
+
+        if (self.JK == 'all'):
+            xpool = [self.pool(x, batch) for x in h_node]
+            x = torch.cat(xpool, 1)
+            return x, torch.cat(h_node, 1)
+        else:
+            graph_feat = self.pool(h_node, batch)
+            return graph_feat, h_node
 
 class VirtSAGEMolGraph_DrugOOD(torch.nn.Module):
     def __init__(
